@@ -1,0 +1,469 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cấu Trúc Phân Tử - 3D/2D Viewer</title>
+  <script src="https://3dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #05070d;
+      color: #fff;
+      padding: 16px;
+    }
+    .app {
+      max-width: 920px;
+      margin: 0 auto;
+      background: #0b1020;
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    h1 {
+      margin: 0 0 18px;
+      text-align: center;
+      font-size: 28px;
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 120px 1fr 64px 64px;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    select, input, button {
+      border: none;
+      outline: none;
+      border-radius: 14px;
+      background: #151b2d;
+      color: white;
+      padding: 14px 16px;
+      font-size: 18px;
+    }
+    input::placeholder { color: #99a3bd; }
+    button {
+      cursor: pointer;
+      font-size: 24px;
+    }
+    button:hover { background: #1d2740; }
+
+    .examples {
+      text-align: center;
+      color: #69b3ff;
+      margin: 8px 0 16px;
+      font-size: 16px;
+    }
+    .examples span {
+      cursor: pointer;
+      margin: 0 8px;
+    }
+    .examples span:hover { text-decoration: underline; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .tab {
+      background: #151b2d;
+      color: #d6def0;
+      text-align: center;
+      padding: 14px;
+      border-radius: 14px;
+      font-size: 20px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .tab.active {
+      background: #60abf0;
+      color: #000;
+      font-weight: bold;
+    }
+
+    .message {
+      display: none;
+      max-width: 560px;
+      margin: 0 auto 14px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      text-align: center;
+      line-height: 1.5;
+      font-size: 18px;
+      background: #36c86a;
+      color: #ff5d5d;
+    }
+
+    .viewer-wrap {
+      background: #000;
+      border-radius: 18px;
+      min-height: 500px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #viewer3d, #viewer2d {
+      width: 100%;
+      height: 500px;
+      display: none;
+    }
+
+    #viewer2d {
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      padding: 10px;
+    }
+
+    #viewer2d img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .placeholder {
+      color: #9bb3d7;
+      font-size: 22px;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .info {
+      margin-top: 16px;
+    }
+    .info-title {
+      font-size: 24px;
+      color: #4fa8ff;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+    .info-row {
+      color: #bfc9dd;
+      font-size: 18px;
+      word-break: break-all;
+    }
+
+    @media (max-width: 700px) {
+      .topbar {
+        grid-template-columns: 1fr;
+      }
+      h1 { font-size: 24px; }
+      .tab { font-size: 18px; }
+      .info-title { font-size: 20px; }
+      .info-row { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Cấu Trúc Phân Tử - 3D/2D Viewer</h1>
+
+    <div class="topbar">
+      <select id="inputType">
+        <option value="auto">Tự động</option>
+        <option value="name">Tên</option>
+        <option value="formula">Công thức</option>
+        <option value="smiles">SMILES</option>
+      </select>
+
+      <input id="moleculeInput" type="text" placeholder="Nhập tên chất, công thức hoặc SMILES...">
+
+      <button id="searchBtn" title="Tìm kiếm">🔍</button>
+      <button id="resetBtn" title="Đặt lại">↻</button>
+    </div>
+
+    <div class="examples">
+      <span onclick="fillExample('ethanol')">ethanol</span> |
+      <span onclick="fillExample('benzene')">benzene</span> |
+      <span onclick="fillExample('CH3COOH')">CH3COOH</span> |
+      <span onclick="fillExample('CC(=O)O')">CC(=O)O</span>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" id="tab3d">3D</div>
+      <div class="tab" id="tab2d">2D</div>
+    </div>
+
+    <div class="message" id="messageBox"></div>
+
+    <div class="viewer-wrap">
+      <div id="viewer3d"></div>
+      <div id="viewer2d"></div>
+      <div id="emptyState" class="placeholder">
+        Nhập tên chất, công thức hoặc SMILES rồi bấm kính lúp
+      </div>
+    </div>
+
+    <div class="info">
+      <div class="info-title" id="compoundName">CHƯA CÓ DỮ LIỆU</div>
+      <div class="info-row">
+        SMILES: <span id="smilesText">-</span>
+        &nbsp;&nbsp;&nbsp; Công thức: <span id="formulaText">-</span>
+        &nbsp;&nbsp;&nbsp; CID: <span id="cidText">-</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let viewer = null;
+    let currentView = "3d";
+    let currentData = null;
+
+    const inputEl = document.getElementById("moleculeInput");
+    const inputTypeEl = document.getElementById("inputType");
+    const messageBox = document.getElementById("messageBox");
+    const viewer3d = document.getElementById("viewer3d");
+    const viewer2d = document.getElementById("viewer2d");
+    const emptyState = document.getElementById("emptyState");
+    const tab3d = document.getElementById("tab3d");
+    const tab2d = document.getElementById("tab2d");
+    const compoundNameEl = document.getElementById("compoundName");
+    const smilesTextEl = document.getElementById("smilesText");
+    const formulaTextEl = document.getElementById("formulaText");
+    const cidTextEl = document.getElementById("cidText");
+
+    function showMessage(text) {
+      messageBox.textContent = text;
+      messageBox.style.display = "block";
+    }
+
+    function hideMessage() {
+      messageBox.textContent = "";
+      messageBox.style.display = "none";
+    }
+
+    function showEmptyState() {
+      emptyState.style.display = "block";
+      viewer3d.style.display = "none";
+      viewer2d.style.display = "none";
+      viewer3d.innerHTML = "";
+      viewer2d.innerHTML = "";
+    }
+
+    function hideEmptyState() {
+      emptyState.style.display = "none";
+    }
+
+    function setActiveTab(view) {
+      currentView = view;
+      if (view === "3d") {
+        tab3d.classList.add("active");
+        tab2d.classList.remove("active");
+        if (currentData) {
+          viewer3d.style.display = "block";
+          viewer2d.style.display = "none";
+        }
+      } else {
+        tab2d.classList.add("active");
+        tab3d.classList.remove("active");
+        if (currentData) {
+          viewer2d.style.display = "flex";
+          viewer3d.style.display = "none";
+        }
+      }
+    }
+
+    function fillExample(value) {
+      inputEl.value = value;
+      handleSearch();
+    }
+
+    function normalizeTitle(text) {
+      return (text || "KHÔNG XÁC ĐỊNH").toUpperCase();
+    }
+
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error("Không tìm thấy dữ liệu.");
+      }
+      return await res.json();
+    }
+
+    function looksLikeFormula(text) {
+      return /^([A-Z][a-z]?\d*)+$/.test(text);
+    }
+
+    function looksLikeSmiles(text) {
+      return /[=#()\[\]@+\-\\/]/.test(text);
+    }
+
+    async function resolveByName(text) {
+      const url = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(text)}/cids/JSON`;
+      const data = await fetchJson(url);
+      const cid = data?.IdentifierList?.CID?.[0];
+      if (!cid) throw new Error("Không tìm thấy theo tên.");
+      return cid;
+    }
+
+    async function resolveByFormula(text) {
+      const url = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/fastformula/${encodeURIComponent(text)}/cids/JSON`;
+      const data = await fetchJson(url);
+      const cid = data?.IdentifierList?.CID?.[0];
+      if (!cid) throw new Error("Không tìm thấy theo công thức.");
+      return cid;
+    }
+
+    async function resolveBySmiles(text) {
+      const url = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/${encodeURIComponent(text)}/cids/JSON`;
+      const data = await fetchJson(url);
+      const cid = data?.IdentifierList?.CID?.[0];
+      if (!cid) throw new Error("Không tìm thấy theo SMILES.");
+      return cid;
+    }
+
+    async function smartResolveCID(text, mode) {
+      const query = text.trim();
+
+      if (mode === "name") return await resolveByName(query);
+      if (mode === "formula") return await resolveByFormula(query);
+      if (mode === "smiles") return await resolveBySmiles(query);
+
+      try { return await resolveByName(query); } catch {}
+      if (looksLikeFormula(query)) {
+        try { return await resolveByFormula(query); } catch {}
+      }
+      if (looksLikeSmiles(query)) {
+        try { return await resolveBySmiles(query); } catch {}
+      }
+      try { return await resolveByFormula(query); } catch {}
+      try { return await resolveBySmiles(query); } catch {}
+
+      throw new Error("Không tìm thấy chất. Hãy thử tên tiếng Anh, công thức hoặc SMILES.");
+    }
+
+    async function getCompoundData(cid) {
+      const url = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/property/Title,CanonicalSMILES,MolecularFormula/JSON`;
+      const data = await fetchJson(url);
+      const item = data?.PropertyTable?.Properties?.[0];
+      if (!item) throw new Error("Không lấy được thông tin chất.");
+      return {
+        cid: cid,
+        title: item.Title || "Không xác định",
+        smiles: item.CanonicalSMILES || "",
+        formula: item.MolecularFormula || ""
+      };
+    }
+
+    async function render3DByCID(cid) {
+      hideEmptyState();
+      viewer3d.style.display = "block";
+      viewer2d.style.display = "none";
+      viewer3d.innerHTML = "";
+
+      viewer = $3Dmol.createViewer("viewer3d", {
+        backgroundColor: "black"
+      });
+
+      return new Promise((resolve, reject) => {
+        try {
+          $3Dmol.download("cid:" + cid, viewer, {}, function() {
+            try {
+              viewer.setStyle({}, { stick: {}, sphere: { scale: 0.28 } });
+              viewer.zoomTo();
+              viewer.render();
+              resolve();
+            } catch (e) {
+              reject(e);
+            }
+          });
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+
+    async function render2DByCID(cid) {
+      hideEmptyState();
+      viewer2d.style.display = "flex";
+      viewer3d.style.display = "none";
+      viewer2d.innerHTML = "Đang tải hình 2D...";
+
+      const img = new Image();
+      img.alt = "2D molecule";
+      img.onload = function() {
+        viewer2d.innerHTML = "";
+        viewer2d.appendChild(img);
+      };
+      img.onerror = function() {
+        viewer2d.innerHTML = "Không tải được hình 2D.";
+      };
+      img.src = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/PNG?image_size=large`;
+    }
+
+    async function updateCurrentView() {
+      if (!currentData) return;
+
+      if (currentView === "3d") {
+        await render3DByCID(currentData.cid);
+      } else {
+        await render2DByCID(currentData.cid);
+      }
+    }
+
+    async function handleSearch() {
+      hideMessage();
+
+      const raw = inputEl.value.trim();
+      if (!raw) {
+        showMessage("Vui lòng nhập tên chất, công thức hoặc SMILES.");
+        return;
+      }
+
+      try {
+        const cid = await smartResolveCID(raw, inputTypeEl.value);
+        const data = await getCompoundData(cid);
+
+        currentData = data;
+        compoundNameEl.textContent = normalizeTitle(data.title);
+        smilesTextEl.textContent = data.smiles || "-";
+        formulaTextEl.textContent = data.formula || "-";
+        cidTextEl.textContent = data.cid || "-";
+
+        await updateCurrentView();
+      } catch (err) {
+        console.error(err);
+        showMessage(err.message || "Có lỗi xảy ra khi tìm kiếm.");
+      }
+    }
+
+    function resetApp() {
+      inputTypeEl.value = "auto";
+      inputEl.value = "";
+      currentData = null;
+      compoundNameEl.textContent = "CHƯA CÓ DỮ LIỆU";
+      smilesTextEl.textContent = "-";
+      formulaTextEl.textContent = "-";
+      cidTextEl.textContent = "-";
+      hideMessage();
+      setActiveTab("3d");
+      showEmptyState();
+    }
+
+    tab3d.addEventListener("click", async () => {
+      setActiveTab("3d");
+      if (currentData) await render3DByCID(currentData.cid);
+    });
+
+    tab2d.addEventListener("click", async () => {
+      setActiveTab("2d");
+      if (currentData) await render2DByCID(currentData.cid);
+    });
+
+    document.getElementById("searchBtn").addEventListener("click", handleSearch);
+    document.getElementById("resetBtn").addEventListener("click", resetApp);
+
+    inputEl.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") handleSearch();
+    });
+
+    resetApp();
+  </script>
+</body>
+</html>
